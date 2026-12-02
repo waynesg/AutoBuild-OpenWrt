@@ -2,7 +2,7 @@
 
 > ImmortalWrt x86_64 定制固件 · 基于 P3TERX Actions-OpenWrt 与 Hyy2001X AutoBuild-Actions 二次开发
 >
-> 默认主题：**Carbon**（已内置字体、设备图标、菜单汉化与极简 Z Logo）
+> 默认主题：**Carbon**（已内置字体、设备图标与菜单汉化）
 
 ---
 
@@ -110,7 +110,7 @@ SSH 或 TTYD 终端执行 `tools` 或 `bash /bin/AutoBuild_Tools.sh` 启动。
 
 ### 主题相关
 
-- 默认主题由 `files/etc/uci-defaults/99-carbon-default-theme` 设置；`custom/` 目录中的 logo 会覆盖默认 logo，并在升级时保留。
+- 默认主题由 `files/etc/uci-defaults/99-carbon-default-theme` 设置，使用主题自带 logo。Carbon 支持将自定义 logo 放入 `custom/` 目录覆盖默认图（升级时保留），按需自行替换即可。
 - 字体与设备图标脚本在 `/etc/carbon-fontsize/`、`/etc/carbon-icons/`，提供 `apply.sh` / `restore.sh` 便于还原。
 
 ---
