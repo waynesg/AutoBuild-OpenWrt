@@ -50,45 +50,154 @@ status.cfgvalue = function()
 	if initial_status == nil or initial_status == "" then
 		initial_status = "未开始升级"
 	end
-	return string.format([[
-<div id="autoupdate-status" style="padding:10px 12px;border-left:4px solid #2d8cf0;background:#f5f9ff;line-height:1.7;white-space:pre-wrap;">%s</div>
-<script type="text/javascript">
-(function() {
-	var box = document.getElementById("autoupdate-status");
-	var statusUrl = "%s";
-	function setStatus(text) {
-		if (box) {
-			box.textContent = text && text.trim() ? text.trim() : "未开始升级";
-		}
-	}
-	function refreshStatus() {
-		if (!window.fetch) {
-			return;
-		}
-		fetch(statusUrl, { cache: "no-store" }).then(function(response) {
-			return response.text();
-		}).then(setStatus).catch(function() {});
-	}
-	document.addEventListener("click", function(event) {
-		var target = event.target;
-		if (!target) {
-			return;
-		}
-		var name = target.name || "";
-		if (name.indexOf("_button_upgrade_firmware") !== -1) {
-			setStatus("已开始后台升级，正在下载并校验固件。请等待路由器自动重启，期间不要断电。");
-			if ("value" in target) {
-				target.value = "升级中...";
-			}
-			window.setTimeout(function() {
-				target.disabled = true;
-			}, 200);
-		}
-	}, true);
-	refreshStatus();
-	window.setInterval(refreshStatus, 2000);
+	return [==[
+<div id="au-card" class="au-card is-idle">
+  <div class="au-head">
+    <span class="au-badge" id="au-badge"></span>
+    <span class="au-title">升级状态</span>
+    <span class="au-time" id="au-time">—</span>
+  </div>
+  <div class="au-msg" id="au-msg">]==] .. initial_status .. [==[</div>
+  <div class="au-progress">
+    <div class="au-bar"><div class="au-fill" id="au-fill"></div></div>
+    <span class="au-pct" id="au-pct">0%</span>
+  </div>
+  <div class="au-steps" id="au-steps">
+    <div class="au-step"><i></i><span>准备</span></div>
+    <div class="au-step"><i></i><span>检查</span></div>
+    <div class="au-step"><i></i><span>下载</span></div>
+    <div class="au-step"><i></i><span>校验</span></div>
+    <div class="au-step"><i></i><span>写入</span></div>
+  </div>
+</div>
+<style>
+#au-card{
+  --au-accent:var(--cb-accent,#4f5bea);
+  --au-accent-strong:var(--cb-accent-strong,#3d49d6);
+  --au-accent-t:var(--cb-accent-t,rgba(79,91,234,.11));
+  position:relative;overflow:hidden;margin:2px 0 6px;padding:15px 17px;
+  background:linear-gradient(135deg,var(--au-accent-t),transparent 62%),var(--cb-card,#fff);
+  border:1px solid var(--cb-border,#e3e6f0);border-radius:var(--cb-radius-md,12px);
+  box-shadow:var(--cb-shadow,0 2px 10px rgba(0,0,0,.06));font-family:var(--cb-font,inherit);
+}
+#au-card:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:linear-gradient(105deg,transparent 38%,rgba(127,127,127,.14) 50%,transparent 62%)}
+#au-card.is-running:after{opacity:1;animation:au-shine 2.8s linear infinite}
+@keyframes au-shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#au-card .au-head{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+#au-card .au-badge{width:30px;height:30px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;
+  background:var(--au-accent-t);color:var(--au-accent)}
+#au-card .au-badge svg{width:17px;height:17px}
+#au-card.is-running .au-badge svg{animation:au-spin 1.8s linear infinite}
+@keyframes au-spin{to{transform:rotate(360deg)}}
+#au-card .au-title{font-size:14px;font-weight:700;color:var(--cb-text,#222);letter-spacing:.02em}
+#au-card .au-time{margin-left:auto;font:11px/1 var(--cb-mono,monospace);color:var(--cb-text-3,#889);
+  background:var(--cb-chip,rgba(127,127,127,.08));border:1px solid var(--cb-chip-edge,transparent);
+  border-radius:99px;padding:5px 9px;white-space:nowrap}
+#au-card .au-msg{min-height:20px;padding:1px 0 11px;font-size:13px;line-height:1.6;
+  color:var(--cb-text-2,#555);overflow-wrap:anywhere}
+#au-card .au-progress{display:flex;align-items:center;gap:12px}
+#au-card .au-bar{position:relative;flex:1;height:9px;border-radius:99px;overflow:hidden;
+  background:var(--cb-seg-track,rgba(127,127,127,.16));box-shadow:inset 0 1px 2px rgba(0,0,0,.09)}
+#au-card .au-fill{height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,var(--au-accent),var(--au-accent-strong,var(--au-accent)));
+  box-shadow:0 0 12px var(--au-accent-t);transition:width .8s var(--cb-ease,ease),background .3s}
+#au-card .au-pct{min-width:42px;text-align:right;font:600 13px/1 var(--cb-mono,monospace);
+  color:var(--au-accent);font-variant-numeric:tabular-nums}
+#au-card .au-steps{display:flex;justify-content:space-between;gap:4px;margin-top:14px}
+#au-card .au-step{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+#au-card .au-step i{width:13px;height:13px;border-radius:50%;background:var(--cb-seg-track,rgba(127,127,127,.16));
+  border:2px solid var(--cb-border-strong,transparent);transition:all .35s}
+#au-card .au-step span{font-size:10px;color:var(--cb-text-3,#889);white-space:nowrap;transition:color .35s}
+#au-card .au-step.done i{background:var(--au-accent);border-color:var(--au-accent)}
+#au-card .au-step.done span{color:var(--cb-text-2,#555)}
+#au-card .au-step.active i{background:var(--au-accent);border-color:var(--au-accent);
+  box-shadow:0 0 0 4px var(--au-accent-t);animation:au-pulse 1.5s ease-in-out infinite}
+#au-card .au-step.active span{color:var(--au-accent);font-weight:700}
+@keyframes au-pulse{50%{box-shadow:0 0 0 7px transparent}}
+#au-card.is-error{--au-accent:var(--cb-red,#e64545);--au-accent-strong:var(--cb-red,#e64545);--au-accent-t:var(--cb-red-t,rgba(230,69,69,.12))}
+#au-card.is-done{--au-accent:var(--cb-green,#2c9c69);--au-accent-strong:var(--cb-green,#2c9c69);--au-accent-t:var(--cb-green-t,rgba(44,156,105,.12))}
+#au-card.is-cancelled,#au-card.is-idle{--au-accent:var(--cb-gray,#8a94a6);--au-accent-strong:var(--cb-gray,#8a94a6);--au-accent-t:var(--cb-accent-t,rgba(127,127,127,.1))}
+#au-card.is-error:after,#au-card.is-done:after{opacity:0;animation:none}
+@media(max-width:520px){#au-card .au-step span{font-size:9px}}
+</style>
+<script>
+(function(){
+'use strict';
+var card=document.getElementById('au-card');
+if(!card){return;}
+var msg=document.getElementById('au-msg');
+var fill=document.getElementById('au-fill');
+var pctEl=document.getElementById('au-pct');
+var timeEl=document.getElementById('au-time');
+var badge=document.getElementById('au-badge');
+var steps=[].slice.call(document.querySelectorAll('#au-steps .au-step'));
+var statusUrl=]==] .. string.format("%q", status_url) .. [==[;
+var ICONS={
+  idle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  running:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>',
+  done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  error:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>',
+  cancelled:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12h7"/></svg>'
+};
+var PHASES=[
+  {re:/准备运行环境|已开始后台升级|正在下载并校验固件/,p:8,s:0},
+  {re:/获取云端固件版本信息/,p:22,s:1},
+  {re:/比对云端固件和本地固件版本/,p:34,s:1},
+  {re:/正在下载固件/,p:58,s:2},
+  {re:/固件下载完成，正在校验文件/,p:74,s:3},
+  {re:/固件校验通过，准备升级/,p:84,s:3},
+  {re:/正在备份配置/,p:90,s:4},
+  {re:/正在写入固件|即将重启/,p:98,s:4}
+];
+var lastPct=0;
+function setStatus(raw){
+  raw=(raw||'').replace(/^\s+|\s+$/g,'');
+  if(!raw){raw='未开始升级';}
+  var m=raw.match(/^\[([^\]]+)\]\s*/);
+  var stamp=m?m[1]:'';
+  var text=m?raw.slice(m[0].length).replace(/^\s+|\s+$/g,''):raw;
+  msg.textContent=text||'未开始升级';
+  timeEl.textContent=stamp||'—';
+  var cls='idle',p=0,s=-1;
+  if(/升级失败/.test(text)){cls='error';p=lastPct;}
+  else if(/测试模式运行完毕/.test(text)){cls='done';p=100;s=5;lastPct=100;}
+  else if(/升级已取消/.test(text)){cls='cancelled';p=lastPct;}
+  else if(/未开始升级/.test(text)){cls='idle';p=0;lastPct=0;}
+  else{
+    for(var i=0;i<PHASES.length;i++){
+      if(PHASES[i].re.test(text)){cls='running';p=PHASES[i].p;s=PHASES[i].s;lastPct=p;break;}
+    }
+    if(cls!=='running'){cls='running';p=12;s=0;lastPct=12;}
+  }
+  card.className='au-card is-'+cls;
+  badge.innerHTML=ICONS[cls]||ICONS.idle;
+  fill.style.width=p+'%';
+  pctEl.textContent=p+'%';
+  for(var j=0;j<steps.length;j++){
+    steps[j].className='au-step'+(s>j?' done':'')+(s===j?' active':'');
+  }
+}
+function refreshStatus(){
+  if(!window.fetch){return;}
+  fetch(statusUrl,{cache:'no-store'}).then(function(r){return r.text();}).then(setStatus).catch(function(){});
+}
+document.addEventListener('click',function(e){
+  var t=e.target;
+  if(!t){return;}
+  var name=t.name||'';
+  if(name.indexOf('_button_upgrade_firmware')!==-1){
+    setStatus('已开始后台升级，正在准备运行环境');
+    if('value' in t){t.value='升级中...';}
+    window.setTimeout(function(){t.disabled=true;},200);
+  }
+},true);
+setStatus(msg.textContent);
+refreshStatus();
+window.setInterval(refreshStatus,2000);
 })();
-</script>]], initial_status, status_url)
+</script>
+]==]
 end
 
 button_upgrade_firmware = s:option (Button, "_button_upgrade_firmware", translate("升级到最新版本"),
