@@ -56,6 +56,14 @@ cp -a repos/luci-app-boxadb/luci-app-boxadb/. package/waynesg/luci-app-boxadb/
 # Keep license inside the package source dir (Makefile uses PKG_LICENSE_FILE).
 cp -a repos/luci-app-boxadb/LICENSE package/waynesg/boxadb/LICENSE
 sed -i 's|PKG_LICENSE_FILE:=../LICENSE|PKG_LICENSE_FILE:=LICENSE|' package/waynesg/boxadb/Makefile
+# boxadb is a files-only package with no source tarball. Older upstream Makefile
+# revisions rely on the buildroot default Build/Compile, which runs
+# `make -C $(PKG_BUILD_DIR)` in an empty directory and fails with
+# "No targets specified and no makefile found". Keep this idempotent guard so
+# the build works even before the upstream package Makefile is fixed.
+if ! grep -q '^Build/Compile[:=]' package/waynesg/boxadb/Makefile; then
+  sed -i '/^\$(eval \$(call BuildPackage,boxadb))/i Build/Prepare=\nBuild/Configure=\nBuild/Compile=\n' package/waynesg/boxadb/Makefile
+fi
 #theme-config
 # git clone --depth=1 https://github.com/sirpdboy/luci-app-advancedplus package/waynesg/luci-app-advancedplus
 #git clone --depth=1 https://github.com/eamonxg/luci-app-aurora-config package/waynesg/luci-app-aurora-config
