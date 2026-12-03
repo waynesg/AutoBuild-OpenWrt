@@ -52,11 +52,6 @@ cp -a repos/luci-app-boxadb/luci-app-boxadb/. package/waynesg/luci-app-boxadb/
 # Keep license inside the package source dir (Makefile uses PKG_LICENSE_FILE).
 cp -a repos/luci-app-boxadb/LICENSE package/waynesg/boxadb/LICENSE
 sed -i 's|PKG_LICENSE_FILE:=../LICENSE|PKG_LICENSE_FILE:=LICENSE|' package/waynesg/boxadb/Makefile
-# Wait for loopback before starting boxadb: rc.local restarts the network at
-# boot and lo is briefly down, which makes the Node pairing sidecar fail to
-# bind 127.0.0.1 with EADDRNOTAVAIL (status page shows "Node sidecar 未运行").
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cp -f "${SCRIPT_DIR}/boxadb.init" package/waynesg/boxadb/files/boxadb.init
 # boxadb is a files-only package with no source tarball. Older upstream Makefile
 # revisions rely on the buildroot default Build/Compile, which runs
 # `make -C $(PKG_BUILD_DIR)` in an empty directory and fails with
