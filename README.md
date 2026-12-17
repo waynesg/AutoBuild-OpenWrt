@@ -50,7 +50,7 @@ build/<分支>/files/      直接覆盖到固件的 rootfs 文件（主题资源
 **关键机制**
 - `diy-repo-script.sh`：克隆/更新 `kiddin9`、`fw876`、`Lienol`、`sbwml` 等插件源。
 - `diy-part.sh`：插件重命名、菜单归类排序、OpenVPN/Subconverter/Clash 适配等编译前定制。
-- `files/`：以目录结构覆盖固件文件（网络接口名迁移等 uci-defaults）；主题本身由 `diy-repo-script.sh` 克隆 `waynesg/luci-theme-flux` 后执行 `node build.js` 生成 `dist/luci-theme-flux/` 打包树，再复制到 `package/waynesg/luci-theme-flux/` 参与编译（上游仓库的 `dist/` 默认被 gitignore，因此这一步必不可少）。
+- `files/`：以目录结构覆盖固件文件（网络接口名迁移等 uci-defaults）；主题本身由 `diy-repo-script.sh` 把 `waynesg/luci-theme-flux` 直接克隆到 `package/waynesg/luci-theme-flux/` 参与编译（上游仓库自带完整 Makefile，无需 Node 或额外生成步骤）。
 - `common.sh` 的 `Diy_all()`：在 `REGULAR_UPDATE=true` 时克隆在线更新插件，并用 `build/common/autoupdate-cbi.lua`、`autoupdate-controller.lua` 覆盖源码，保证编译出的固件自带美化进度条。
 
 ---
