@@ -8,7 +8,7 @@ set -e
 
 find feeds -type f \( -path '*/prosody/Makefile' -o \
     -path '*/tailscale/Makefile' -o -path '*/telegraf/Makefile' -o \
-    -path '*/cloudflared/Makefile' \) -exec sed -i \
+    -path '*/cloudflared/Makefile' -o -path '*/adguardhome/Makefile' \) -exec sed -i \
 	-e 's|luafilesystem5\.4|luafilesystem|g' \
 	-e 's|luaexpat5\.4|luaexpat|g' \
 	-e 's|luasec5\.4|luasec|g' \

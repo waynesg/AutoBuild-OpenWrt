@@ -152,7 +152,7 @@ jobs:
 
     - name: 上传配置
       if: env.UPLOAD_CONFIG == 'true'
-      uses: actions/upload-artifact@v5
+      uses: actions/upload-artifact@v6
       with:
         name: .config_${{ env.CODE }}_${{ env.TARGET_PROFILE }}_${{ env.Compile_Date }}
         path: config.txt
@@ -183,13 +183,31 @@ jobs:
     - name: 删除发布
       continue-on-error: true
       if: env.REPO_TOKEN
-      uses: dev-drprasad/delete-older-releases@v0.3.4
-      with:
-        repo: ${{ github.repository }}
-        keep_latest: ${{ env.KEEP_LATEST }}
-        delete_tags: flase
+      uses: actions/github-script@v8
       env:
-        GITHUB_TOKEN: ${{ secrets.REPO_TOKEN }}
+        KEEP_LATEST: ${{ vars.KEEP_LATEST || '3' }}
+      with:
+        github-token: ${{ secrets.REPO_TOKEN }}
+        script: |
+          // node24 equivalent of dev-drprasad/delete-older-releases:
+          // keep the newest N releases (drafts excluded), delete the rest,
+          // but never delete tags (old 'delete_tags: flase' was a typo -> no-op).
+          const keep = Math.max(0, parseInt(process.env.KEEP_LATEST, 10) || 0);
+          const { data: releases } = await github.rest.repos.listReleases({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            per_page: 100,
+          });
+          const stable = releases.filter(r => !r.draft);
+          core.info(`Releases: ${stable.length}, keeping newest ${keep}`);
+          for (const rel of stable.slice(keep)) {
+            core.info(`Deleting release ${rel.tag_name} (id ${rel.id})`);
+            await github.rest.repos.deleteRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: rel.id,
+            });
+          }
         
     - name: 触发编译
       id: gitpush
