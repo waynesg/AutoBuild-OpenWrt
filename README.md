@@ -2,7 +2,7 @@
 
 > ImmortalWrt x86_64 定制固件 · 基于 P3TERX Actions-OpenWrt 与 Hyy2001X AutoBuild-Actions 二次开发
 >
-> 默认主题：**Carbon**（已内置字体、设备图标与菜单汉化）
+> 默认主题：**Flux**（遥测风格仪表盘，内置中英双语）
 
 ---
 
@@ -20,7 +20,7 @@
 ## 固件特性
 
 - **上游**：ImmortalWrt `openwrt-25.12` / `openwrt-24.10`，目标 `x86_64 / generic`，固件版本号按编译日期自动生成（`vYYYY.MM.DD`）。
-- **默认主题 Carbon**：中文界面，预置小号字体、精准设备品牌图标、统一图标风格、菜单深度汉化（系统概览 / 权限管理 / 网络接口 / DNS设定 / 端口转发 / 主题管理 …）。
+- **默认主题 Flux**：24.10 / 25.12（含 Docker 版）统一使用 `waynesg/luci-theme-flux`，全屏遥测仪表盘、实时流量/无线/客户端状态、明暗双模式，内置中英文语言包（无需单独 i18n 包）。
 - **在线更新**：集成 `luci-app-autoupdate` 与 `/bin/AutoUpdate.sh`，LuCI 内提供带真实阶段进度的升级状态卡片。
 - ** appliances / 常用插件**：OpenClash、Passwall2、ZeroTier、OpenVPN、DDNS、SmartDNS、ttyd、文件管理、Docker（Dockerman）、盒子助手（boxadb）等。
 - **网络默认值**：诊断地址改为 `www.baidu.com`；`nf_conntrack_max=65535`；ttyd 免登录；移除 apk 包管理器登录提示。
@@ -50,7 +50,7 @@ build/<分支>/files/      直接覆盖到固件的 rootfs 文件（主题资源
 **关键机制**
 - `diy-repo-script.sh`：克隆/更新 `kiddin9`、`fw876`、`Lienol`、`sbwml` 等插件源。
 - `diy-part.sh`：插件重命名、菜单归类排序、OpenVPN/Subconverter/Clash 适配等编译前定制。
-- `files/`：以目录结构覆盖固件文件，例如 `files/www/luci-static/carbon/` 下的 CSS/JS/i18n 会覆盖主题包内对应文件；`files/etc/uci-defaults/` 负责首次启动设置（默认主题、网络接口名迁移等）。
+- `files/`：以目录结构覆盖固件文件（网络接口名迁移等 uci-defaults）；主题本身由 `diy-repo-script.sh` 克隆 `waynesg/luci-theme-flux` 后执行 `node build.js` 生成 `dist/luci-theme-flux/` 打包树，再复制到 `package/waynesg/luci-theme-flux/` 参与编译（上游仓库的 `dist/` 默认被 gitignore，因此这一步必不可少）。
 - `common.sh` 的 `Diy_all()`：在 `REGULAR_UPDATE=true` 时克隆在线更新插件，并用 `build/common/autoupdate-cbi.lua`、`autoupdate-controller.lua` 覆盖源码，保证编译出的固件自带美化进度条。
 
 ---
@@ -110,8 +110,8 @@ SSH 或 TTYD 终端执行 `tools` 或 `bash /bin/AutoBuild_Tools.sh` 启动。
 
 ### 主题相关
 
-- 默认主题由 `files/etc/uci-defaults/99-carbon-default-theme` 设置，使用主题自带 logo。Carbon 支持将自定义 logo 放入 `custom/` 目录覆盖默认图（升级时保留），按需自行替换即可。
-- 字体与设备图标脚本在 `/etc/carbon-fontsize/`、`/etc/carbon-icons/`，提供 `apply.sh` / `restore.sh` 便于还原。
+- 默认主题由 Flux 包自带的 `uci-defaults/30_luci-theme-flux` 设置（首次安装或仍为 bootstrap 时切到 Flux，升级不会覆盖用户已选主题）；配置存于 `/etc/config/flux`，主题内设置抽屉可改，升级与 sysupgrade 均保留。
+- 源码与构建说明见 [waynesg/luci-theme-flux](https://github.com/waynesg/luci-theme-flux)；本仓库只负责把生成的打包树纳入编译。
 
 ---
 

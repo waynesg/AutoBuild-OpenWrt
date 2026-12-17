@@ -38,12 +38,15 @@ clone_or_update_git_repo() {
 }
 
 # theme
+# luci-theme-flux: upstream gitignores dist/, so generate the package tree with node build.js.
+# No separate i18n package: en / zh_Hans catalogs are compiled into the theme itself.
+mkdir -p repos package/waynesg
+git clone --depth=1 https://github.com/waynesg/luci-theme-flux repos/luci-theme-flux
+(cd repos/luci-theme-flux && node build.js)
+mkdir -p package/waynesg/luci-theme-flux
+cp -a repos/luci-theme-flux/dist/luci-theme-flux/. package/waynesg/luci-theme-flux/
 # git clone --depth=1 -b js https://github.com/sirpdboy/luci-theme-kucat package/waynesg/luci-theme-kucat
 # git clone --depth=1 -b js https://github.com/0x676e67/luci-theme-design package/waynesg/luci-theme-design
-# aurora
-git clone --depth=1 https://github.com/eamonxg/luci-theme-aurora package/waynesg/luci-theme-aurora
-# carbon theme (Apple-style). Static assets are overridden by files/www/luci-static/carbon/ (fonts + device icons).
-git clone --depth=1 -b v1.1.8 https://github.com/mrjoechen/luci-theme-carbon package/waynesg/luci-theme-carbon
 # boxadb (LuCI UI + backend for Android TV boxes); repo holds two separate packages.
 git clone --depth=1 -b main https://github.com/waynesg/luci-app-boxadb.git repos/luci-app-boxadb
 mkdir -p package/waynesg/boxadb package/waynesg/luci-app-boxadb
@@ -62,7 +65,6 @@ if ! grep -q '^Build/Compile[:=]' package/waynesg/boxadb/Makefile; then
 fi
 #theme-config
 # git clone --depth=1 https://github.com/sirpdboy/luci-app-advancedplus package/waynesg/luci-app-advancedplus
-#git clone --depth=1 https://github.com/eamonxg/luci-app-aurora-config package/waynesg/luci-app-aurora-config
 #mosdns
 git clone --depth=1 -b v5 https://github.com/sbwml/luci-app-mosdns package/waynesg/luci-app-mosdns
 #passwall
