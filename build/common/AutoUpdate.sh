@@ -410,14 +410,24 @@ if [[ "${AutoUpdate_Mode}" == 1 ]] || [[ "${Update_Mode}" == 1 ]]; then
 	sysupgrade -b /mnt/back.tar.gz
 	[[ $? == 0 ]] && {
 		mv -f /etc/config/luci- /etc/config/luci
-		# Make sure the account databases are really in the backup.  sysupgrade -b
-		# normally pulls /etc/shadow and /etc/passwd in via
-		# /lib/upgrade/keep.d/base-files-essential, but that metadata is absent
-		# on some snapshots, which yields a backup carrying the factory-empty
-		# shadow and silently drops the root password after restore.  If the
-		# live shadow is not in the archive, rebuild the tar.gz with it added.
+		# Presence of etc/shadow in the archive is NOT enough: on some
+		# snapshots sysupgrade -b stores the factory-empty shadow
+		# (root::0:0:...) even though the live device has a real password.
+		# Compare the root password field itself and rebuild the archive
+		# whenever the live one is set but the backup's is missing/empty.
+		_wb_live_root_pw=""
+		_wb_bak_root_pw=""
+		[ -r /etc/shadow ] && \
+			_wb_live_root_pw="$(awk -F: '$1=="root"{print $2; exit}' /etc/shadow 2>/dev/null)"
+		if [ -f /mnt/back.tar.gz ]; then
+			for _wb_shadow_entry in etc/shadow ./etc/shadow; do
+				_wb_bak_root_pw="$(tar xzOf /mnt/back.tar.gz "$_wb_shadow_entry" 2>/dev/null | \
+					awk -F: '$1=="root"{print $2; exit}')"
+				[ -n "$_wb_bak_root_pw" ] && break
+			done
+		fi
 		if [ -f /mnt/back.tar.gz ] && [ -r /etc/shadow ] && \
-		   ! tar tzf /mnt/back.tar.gz 2>/dev/null | grep -qx 'etc/shadow'; then
+		   [ -n "$_wb_live_root_pw" ] && [ -z "$_wb_bak_root_pw" ]; then
 			UPDATE_STATUS "备份中补入账号文件 shadow/passwd"
 			rm -rf /tmp/flux-bak-rebuild && mkdir -p /tmp/flux-bak-rebuild
 			tar xzf /mnt/back.tar.gz -C /tmp/flux-bak-rebuild 2>/dev/null
