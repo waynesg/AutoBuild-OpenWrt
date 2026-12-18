@@ -361,11 +361,20 @@ jobs:
             ⏳ 编译用时 : ${{ env.BUILD_TIME }}
         
     - name: 更新Step 3
+      continue-on-error: true
       if: env.COMPILESTATUS == 'success' && env.REGULAR_UPDATE == 'true'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         mkdir -p Github_Tags
         cd Github_Tags
-        wget -q --no-cookie --no-check-certificate https://api.github.com/repos/${{github.repository}}/releases/tags/${{ env.UPDATE_TAG }} -O Github_Tags
+        if ! wget -q --no-cookie --no-check-certificate \
+          --header="Authorization: Bearer ${GH_TOKEN}" \
+          --header="Accept: application/vnd.github+json" \
+          https://api.github.com/repos/${{github.repository}}/releases/tags/${{ env.UPDATE_TAG }} -O Github_Tags; then
+          echo "::warning::Unable to fetch release tag metadata; using fallback payload."
+          echo "{\"tag_name\":\"${{ env.UPDATE_TAG }}\",\"html_url\":\"https://github.com/${{github.repository}}/releases/tag/${{ env.UPDATE_TAG }}\"}" > Github_Tags
+        fi
         
     - name: 更新Step 4
       if: env.COMPILESTATUS == 'success' && env.REGULAR_UPDATE == 'true' && env.REPO_TOKEN
