@@ -117,10 +117,18 @@ sed -i 's|/services/|/network/|' feeds/luci/applications/luci-app-3cat/root/usr/
 sed -i 's|/system/|/nas/|' feeds/luci/applications/luci-app-filemanager/root/usr/share/luci/menu.d/luci-app-filemanager.json
 #sed -i 's|/services/|/vpn/|' feeds/luci/applications/luci-app-tailscale-community/root/usr/share/luci/menu.d/luci-app-tailscale-community.json
 sed -i 's|/services/|/control/|' feeds/luci/applications/luci-app-wol/root/usr/share/luci/menu.d/luci-app-wol.json
-for oaf_controller in package/waynesg/luci-app-oaf/luci-app-oaf/luasrc/controller/oaf*.lua; do
-  [ -f "$oaf_controller" ] || continue
-  # Move OAF from Services to Control menu, and rename its title to 行为管理.
-  sed -i 's/"admin", "services", "oaf"/"admin", "control", "oaf"/g; s/_("Parental Control")/_("行为管理")/g' "$oaf_controller"
+OAF_ROOT="package/waynesg/luci-app-oaf/luci-app-oaf"
+for oaf_file in "$OAF_ROOT"/luasrc/controller/oaf*.lua "$OAF_ROOT"/luasrc/view/oaf/*.htm "$OAF_ROOT"/luasrc/view/oaf/*/*.htm; do
+  [ -f "$oaf_file" ] || continue
+  # Move OAF from Services to Control menu and rename its title to 行为管理.
+  # Controllers register the routes; views must use the same base path for
+  # every AJAX/API URL and redirect, otherwise all panels render empty.
+  sed -i \
+    -e 's/"admin", "services", "oaf"/"admin", "control", "oaf"/g' \
+    -e "s/'admin', 'services', 'oaf'/'admin', 'control', 'oaf'/g" \
+    -e 's|admin/services/oaf|admin/control/oaf|g' \
+    -e 's/_("Parental Control")/_("行为管理")/g' \
+    "$oaf_file"
 done
 #sed -i 's|/services/|/nas/|' feeds/luci/applications/luci-app-alist/root/usr/share/luci/menu.d/luci-app-alist.json
 sed -i '/"title": "SmartDNS",/a \        "order": 22,' feeds/luci/applications/luci-app-smartdns/root/usr/share/luci/menu.d/luci-app-smartdns.json
