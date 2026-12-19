@@ -132,7 +132,10 @@ LOGGER() {
 }
 UPDATE_STATUS() {
 	[[ "${AutoUpdate_Status_Enable}" == 1 ]] || return 0
-	echo "[$(date "+%H:%M:%S")] $*" > "${AutoUpdate_Status_File}"
+	local _msg="$*"
+	# 状态文件只承载纯文本进度，避免任何 HTML 标签进入 LuCI 状态区
+	_msg="${_msg//[<>]/}"
+	echo "[$(date "+%H:%M:%S")] ${_msg}" > "${AutoUpdate_Status_File}"
 }
 case ${DEFAULT_Device} in
 x86-64)

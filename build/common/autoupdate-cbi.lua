@@ -40,16 +40,11 @@ local current_version = luci.sys.exec("grep CURRENT_Version= /etc/openwrt_ver | 
 local current_model = luci.sys.exec("jsonfilter -e '@.model.id' < /etc/board.json | tr ',' '_'")
 local firmware_type = luci.sys.exec("grep CURRENT_Model= /etc/openwrt_ver | cut -c15-100")
 local luci_edition = luci.sys.exec("grep NEI_Luci= /etc/openwrt_ver | cut -c10-100")
-local upgrade_status = luci.sys.exec("cat /tmp/autoupdate_status 2>/dev/null")
 local status_url = luci.dispatcher.build_url("admin", "system", "autoupdate", "status")
 
 status = s:option(DummyValue, "_upgrade_status", translate("升级状态"))
 status.rawhtml = true
 status.cfgvalue = function()
-	local initial_status = upgrade_status
-	if initial_status == nil or initial_status == "" then
-		initial_status = "未开始升级"
-	end
 	return [==[
 <div id="au-card" class="au-card is-idle">
   <div class="au-head">
@@ -57,7 +52,7 @@ status.cfgvalue = function()
     <span class="au-title">升级状态</span>
     <span class="au-time" id="au-time">—</span>
   </div>
-  <div class="au-msg" id="au-msg">]==] .. initial_status .. [==[</div>
+  <div class="au-msg" id="au-msg"></div>
   <div class="au-progress">
     <div class="au-bar"><div class="au-fill" id="au-fill"></div></div>
     <span class="au-pct" id="au-pct">0%</span>
@@ -72,13 +67,22 @@ status.cfgvalue = function()
 </div>
 <style>
 #au-card{
-  --au-accent:var(--cb-accent,#4f5bea);
-  --au-accent-strong:var(--cb-accent-strong,#3d49d6);
-  --au-accent-t:var(--cb-accent-t,rgba(79,91,234,.11));
+  --au-accent:var(--theme-primary,var(--cb-accent,#0891b2));
+  --au-accent-strong:var(--theme-secondary,var(--cb-accent-strong,#06b6d4));
+  --au-accent-t:var(--primary-soft,var(--cb-accent-t,rgba(8,145,178,.12)));
+  --au-card-bg:var(--bg-card,var(--cb-card,#fff));
+  --au-border:var(--border-subtle,var(--cb-border,#e2e8f0));
+  --au-text:var(--text-primary,var(--cb-text,#0f172a));
+  --au-text-2:var(--text-secondary,var(--cb-text-2,#334155));
+  --au-text-3:var(--text-muted,var(--cb-text-3,#64748b));
+  --au-track:var(--surface-3,var(--cb-seg-track,rgba(148,163,184,.22)));
+  --au-chip:var(--bg-elevated,var(--cb-chip,rgba(148,163,184,.10)));
+  --au-chip-edge:var(--border-hairline,var(--cb-chip-edge,transparent));
+  --au-shadow:var(--kpi-card-shadow,var(--cb-shadow,0 2px 10px rgba(0,0,0,.06)));
   position:relative;overflow:hidden;margin:2px 0 6px;padding:15px 17px;
-  background:linear-gradient(135deg,var(--au-accent-t),transparent 62%),var(--cb-card,#fff);
-  border:1px solid var(--cb-border,#e3e6f0);border-radius:var(--cb-radius-md,12px);
-  box-shadow:var(--cb-shadow,0 2px 10px rgba(0,0,0,.06));font-family:var(--cb-font,inherit);
+  background:linear-gradient(135deg,var(--au-accent-t),transparent 62%),var(--au-card-bg);
+  border:1px solid var(--au-border);border-radius:12px;
+  box-shadow:var(--au-shadow);font-family:var(--font-sans,inherit);color:var(--au-text);
 }
 #au-card:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
   background:linear-gradient(105deg,transparent 38%,rgba(127,127,127,.14) 50%,transparent 62%)}
@@ -90,35 +94,43 @@ status.cfgvalue = function()
 #au-card .au-badge svg{width:17px;height:17px}
 #au-card.is-running .au-badge svg{animation:au-spin 1.8s linear infinite}
 @keyframes au-spin{to{transform:rotate(360deg)}}
-#au-card .au-title{font-size:14px;font-weight:700;color:var(--cb-text,#222);letter-spacing:.02em}
-#au-card .au-time{margin-left:auto;font:11px/1 var(--cb-mono,monospace);color:var(--cb-text-3,#889);
-  background:var(--cb-chip,rgba(127,127,127,.08));border:1px solid var(--cb-chip-edge,transparent);
+#au-card .au-title{font-size:14px;font-weight:700;color:var(--au-text);letter-spacing:.02em}
+#au-card .au-time{margin-left:auto;font:11px/1 var(--font-mono,var(--cb-mono,monospace));color:var(--au-text-3);
+  background:var(--au-chip);border:1px solid var(--au-chip-edge);
   border-radius:99px;padding:5px 9px;white-space:nowrap}
 #au-card .au-msg{min-height:20px;padding:1px 0 11px;font-size:13px;line-height:1.6;
-  color:var(--cb-text-2,#555);overflow-wrap:anywhere}
+  color:var(--au-text-2);overflow-wrap:anywhere}
+/* 升级中/空闲只保留进度条和阶段，不显示可能被写成标签的状态文本 */
+#au-card.is-idle .au-msg,#au-card.is-running .au-msg{display:none}
 #au-card .au-progress{display:flex;align-items:center;gap:12px}
 #au-card .au-bar{position:relative;flex:1;height:9px;border-radius:99px;overflow:hidden;
-  background:var(--cb-seg-track,rgba(127,127,127,.16));box-shadow:inset 0 1px 2px rgba(0,0,0,.09)}
+  background:var(--au-track);box-shadow:inset 0 1px 2px rgba(0,0,0,.09)}
 #au-card .au-fill{height:100%;width:0;border-radius:99px;
-  background:linear-gradient(90deg,var(--au-accent),var(--au-accent-strong,var(--au-accent)));
-  box-shadow:0 0 12px var(--au-accent-t);transition:width .8s var(--cb-ease,ease),background .3s}
-#au-card .au-pct{min-width:42px;text-align:right;font:600 13px/1 var(--cb-mono,monospace);
+  background:linear-gradient(90deg,var(--au-accent),var(--au-accent-strong));
+  box-shadow:0 0 12px var(--au-accent-t);transition:width .8s ease,background .3s}
+#au-card .au-pct{min-width:42px;text-align:right;font:600 13px/1 var(--font-mono,var(--cb-mono,monospace));
   color:var(--au-accent);font-variant-numeric:tabular-nums}
 #au-card .au-steps{display:flex;justify-content:space-between;gap:4px;margin-top:14px}
 #au-card .au-step{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
-#au-card .au-step i{width:13px;height:13px;border-radius:50%;background:var(--cb-seg-track,rgba(127,127,127,.16));
-  border:2px solid var(--cb-border-strong,transparent);transition:all .35s}
-#au-card .au-step span{font-size:10px;color:var(--cb-text-3,#889);white-space:nowrap;transition:color .35s}
+#au-card .au-step i{width:13px;height:13px;border-radius:50%;background:var(--au-track);
+  border:2px solid var(--au-border);transition:all .35s}
+#au-card .au-step span{font-size:10px;color:var(--au-text-3);white-space:nowrap;transition:color .35s}
 #au-card .au-step.done i{background:var(--au-accent);border-color:var(--au-accent)}
-#au-card .au-step.done span{color:var(--cb-text-2,#555)}
+#au-card .au-step.done span{color:var(--au-text-2)}
 #au-card .au-step.active i{background:var(--au-accent);border-color:var(--au-accent);
   box-shadow:0 0 0 4px var(--au-accent-t);animation:au-pulse 1.5s ease-in-out infinite}
 #au-card .au-step.active span{color:var(--au-accent);font-weight:700}
 @keyframes au-pulse{50%{box-shadow:0 0 0 7px transparent}}
-#au-card.is-error{--au-accent:var(--cb-red,#e64545);--au-accent-strong:var(--cb-red,#e64545);--au-accent-t:var(--cb-red-t,rgba(230,69,69,.12))}
-#au-card.is-done{--au-accent:var(--cb-green,#2c9c69);--au-accent-strong:var(--cb-green,#2c9c69);--au-accent-t:var(--cb-green-t,rgba(44,156,105,.12))}
-#au-card.is-cancelled,#au-card.is-idle{--au-accent:var(--cb-gray,#8a94a6);--au-accent-strong:var(--cb-gray,#8a94a6);--au-accent-t:var(--cb-accent-t,rgba(127,127,127,.1))}
+#au-card.is-error{--au-accent:var(--danger,var(--cb-red,#e64545));--au-accent-strong:var(--danger,var(--cb-red,#e64545));--au-accent-t:var(--pill-alert-bg,var(--cb-red-t,rgba(230,69,69,.12)))}
+#au-card.is-done{--au-accent:var(--ok,var(--cb-green,#2c9c69));--au-accent-strong:var(--ok,var(--cb-green,#2c9c69));--au-accent-t:var(--pill-ok-bg,var(--cb-green-t,rgba(44,156,105,.12)))}
+#au-card.is-cancelled,#au-card.is-idle{--au-accent:var(--faint,var(--cb-gray,#64748b));--au-accent-strong:var(--faint,var(--cb-gray,#64748b));--au-accent-t:var(--pill-neutral-bg,var(--cb-accent-t,rgba(127,127,127,.1)))}
 #au-card.is-error:after,#au-card.is-done:after{opacity:0;animation:none}
+html[data-mode="dark"] #au-card{
+  --au-card-bg:#101420;--au-border:rgba(148,163,184,.18);--au-text:#f8fafc;
+  --au-text-2:#cbd5e1;--au-text-3:#94a3b8;--au-track:rgba(148,163,184,.22);
+  --au-chip:rgba(148,163,184,.10);--au-chip-edge:rgba(148,163,184,.18);
+  --au-shadow:0 4px 10px -3px rgba(2,6,23,.55);
+}
 @media(max-width:520px){#au-card .au-step span{font-size:9px}}
 </style>
 <script>
@@ -152,7 +164,8 @@ var PHASES=[
 ];
 var lastPct=0;
 function setStatus(raw){
-  raw=(raw||'').replace(/^\s+|\s+$/g,'');
+  /* 状态文件里任何被误写进来的标签一律剥离，只显示纯文本 */
+  raw=(raw||'').replace(/<[^>]*>/g,'').replace(/^\s+|\s+$/g,'');
   if(!raw){raw='未开始升级';}
   var m=raw.match(/^\[([^\]]+)\]\s*/);
   var stamp=m?m[1]:'';
@@ -192,7 +205,7 @@ document.addEventListener('click',function(e){
     window.setTimeout(function(){t.disabled=true;},200);
   }
 },true);
-setStatus(msg.textContent);
+setStatus('');
 refreshStatus();
 window.setInterval(refreshStatus,2000);
 })();
