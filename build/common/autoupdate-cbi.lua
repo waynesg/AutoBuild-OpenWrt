@@ -100,14 +100,20 @@ status.cfgvalue = function()
   border-radius:99px;padding:5px 9px;white-space:nowrap}
 #au-card .au-msg{min-height:20px;padding:1px 0 11px;font-size:13px;line-height:1.6;
   color:var(--au-text-2);overflow-wrap:anywhere}
-/* 升级中/空闲只保留进度条和阶段，不显示可能被写成标签的状态文本 */
-#au-card.is-idle .au-msg,#au-card.is-running .au-msg{display:none}
+/* 空闲与普通升级阶段只保留进度条；写入阶段显示明确的防断电/重启提示 */
+#au-card.is-idle .au-msg,#au-card.is-running:not(.is-flashing) .au-msg{display:none}
+#au-card.is-running.is-flashing .au-msg{display:block;color:var(--au-accent)}
+#au-card.is-rebooting .au-msg{display:block;color:var(--au-accent)}
 #au-card .au-progress{display:flex;align-items:center;gap:12px}
 #au-card .au-bar{position:relative;flex:1;height:9px;border-radius:99px;overflow:hidden;
   background:var(--au-track);box-shadow:inset 0 1px 2px rgba(0,0,0,.09)}
 #au-card .au-fill{height:100%;width:0;border-radius:99px;
   background:linear-gradient(90deg,var(--au-accent),var(--au-accent-strong));
   box-shadow:0 0 12px var(--au-accent-t);transition:width .8s ease,background .3s}
+#au-card.is-flashing .au-fill{
+  background:linear-gradient(90deg,var(--au-accent) 25%,var(--au-accent-strong) 50%,var(--au-accent) 75%);
+  background-size:200% 100%;animation:au-stripe 1.4s linear infinite}
+@keyframes au-stripe{from{background-position:200% 0}to{background-position:-200% 0}}
 #au-card .au-pct{min-width:42px;text-align:right;font:600 13px/1 var(--font-mono,var(--cb-mono,monospace));
   color:var(--au-accent);font-variant-numeric:tabular-nums}
 #au-card .au-steps{display:flex;justify-content:space-between;gap:4px;margin-top:14px}
@@ -163,6 +169,18 @@ var PHASES=[
   {re:/正在写入固件|即将重启/,p:98,s:4}
 ];
 var lastPct=0;
+var isFlashing=false;
+var flashTimer=null;
+var failCount=0;
+function stopFlash(){if(flashTimer){window.clearInterval(flashTimer);flashTimer=null;}}
+function startFlash(){
+  if(flashTimer){return;}
+  flashTimer=window.setInterval(function(){
+    if(!isFlashing){stopFlash();return;}
+    var cur=parseFloat(pctEl.textContent)||98;
+    if(cur<99.4){cur=Math.min(99.4,cur+0.1);fill.style.width=cur.toFixed(1)+'%';pctEl.textContent=Math.round(cur)+'%';}
+  },1200);
+}
 function setStatus(raw){
   /* 状态文件里任何被误写进来的标签一律剥离，只显示纯文本 */
   raw=(raw||'').replace(/<[^>]*>/g,'').replace(/^\s+|\s+$/g,'');
@@ -172,7 +190,7 @@ function setStatus(raw){
   var text=m?raw.slice(m[0].length).replace(/^\s+|\s+$/g,''):raw;
   msg.textContent=text||'未开始升级';
   timeEl.textContent=stamp||'—';
-  var cls='idle',p=0,s=-1;
+  var cls='idle',p=0,s=-1,flashing=false;
   if(/升级失败/.test(text)){cls='error';p=lastPct;}
   else if(/测试模式运行完毕/.test(text)){cls='done';p=100;s=5;lastPct=100;}
   else if(/升级已取消/.test(text)){cls='cancelled';p=lastPct;}
@@ -182,18 +200,41 @@ function setStatus(raw){
       if(PHASES[i].re.test(text)){cls='running';p=PHASES[i].p;s=PHASES[i].s;lastPct=p;break;}
     }
     if(cls!=='running'){cls='running';p=12;s=0;lastPct=12;}
+    if(/正在写入固件|即将重启/.test(text)){flashing=true;}
   }
-  card.className='au-card is-'+cls;
+  isFlashing=flashing;
+  card.className='au-card is-'+cls+(flashing?' is-flashing':'');
   badge.innerHTML=ICONS[cls]||ICONS.idle;
   fill.style.width=p+'%';
   pctEl.textContent=p+'%';
   for(var j=0;j<steps.length;j++){
     steps[j].className='au-step'+(s>j?' done':'')+(s===j?' active':'');
   }
+  if(flashing){
+    msg.textContent='正在写入固件,路由器即将自动重启。请勿断电或手动重启,约需 1-3 分钟,期间页面可能暂时无法访问。';
+    startFlash();
+  }else{
+    stopFlash();
+  }
+}
+function showRebooting(){
+  stopFlash();
+  card.className='au-card is-running is-flashing is-rebooting';
+  badge.innerHTML=ICONS.running;
+  fill.style.width='100%';
+  pctEl.textContent='100%';
+  msg.textContent='固件写入完成,路由器正在重启。请等待约 1-3 分钟后重新打开本页面;若页面未自动刷新,请手动刷新。';
+  for(var k=0;k<steps.length;k++){steps[k].className='au-step done';}
 }
 function refreshStatus(){
   if(!window.fetch){return;}
-  fetch(statusUrl,{cache:'no-store'}).then(function(r){return r.text();}).then(setStatus).catch(function(){});
+  fetch(statusUrl,{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+    failCount=0;
+    setStatus(t);
+  }).catch(function(){
+    failCount++;
+    if(isFlashing && failCount>=3){showRebooting();}
+  });
 }
 document.addEventListener('click',function(e){
   var t=e.target;
